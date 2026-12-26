@@ -1,0 +1,12 @@
+plugins {
+    id 'java'
+}
+
+dependencies {
+    implementation('org.lwjgl:lwjgl:3.3.3:natives-linux')
+    implementation('com.example:widget:1.2.3@aar')
+    runtimeOnly 'org.lwjgl:lwjgl-glfw:3.3.3:natives-macos'
+    runtimeOnly 'com.example:gadget:2.0.0@aar'
+    testImplementation 'junit:junit:4.13.2'
+    implementation project(':feature:home:ui')
+}

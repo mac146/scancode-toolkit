@@ -149,6 +149,37 @@ def remove_quotes(string):
         return string
 
 
+def parse_dependency_notation(value):
+    """
+    Return a (namespace, name, version) tuple from a Gradle dependency string
+    ``value`` in the "group:name:version:classifier@extension" notation, where
+    the version, classifier and extension are optional. The classifier and
+    extension are not reported. Return empty strings if ``value`` is not in this
+    notation.
+
+    For example:
+    >>> parse_dependency_notation('org.lwjgl:lwjgl:3.3.3:natives-linux')
+    ('org.lwjgl', 'lwjgl', '3.3.3')
+    >>> parse_dependency_notation('com.example:widget:1.2.3@aar')
+    ('com.example', 'widget', '1.2.3')
+    >>> parse_dependency_notation('com.example:widget@aar')
+    ('com.example', 'widget', '')
+    >>> parse_dependency_notation('junit:junit')
+    ('junit', 'junit', '')
+    >>> parse_dependency_notation('junit')
+    ('', '', '')
+    """
+    value, _, _extension = value.partition('@')
+    parts = value.split(':')
+    if len(parts) == 2:
+        namespace, name = parts
+        return namespace, name, ''
+    if len(parts) in (3, 4):
+        namespace, name, version = parts[:3]
+        return namespace, name, version
+    return '', '', ''
+
+
 def get_dependencies_from_parse_tree(parse_tree):
     """
     Yield dependency mappings from a Pygmars parse tree.
@@ -241,23 +272,7 @@ def get_dependencies_from_parse_tree(parse_tree):
                     if is_literal_string(child_node.label):
                         value = child_node.value
                         value = remove_quotes(value)
-
-                        namespace = ''
-                        name = ''
-                        version = ''
-                        split_value = value.split(':')
-                        split_value_length = len(split_value)
-                        if split_value_length == 4:
-                            # We are assuming `value` is in the form of "namespace:name:version:module"
-                            # We are currently not reporting down to the module level
-                            namespace, name, version, _ = split_value
-                        if split_value_length == 3:
-                            # We are assuming `value` is in the form of "namespace:name:version"
-                            namespace, name, version = split_value
-                        if split_value_length == 2:
-                            # We are assuming `value` is in the form of "namespace:name"
-                            namespace, name = split_value
-
+                        namespace, name, version = parse_dependency_notation(value)
                         dependency['namespace'] = namespace
                         dependency['name'] = name
                         dependency['version'] = version
@@ -276,20 +291,19 @@ def get_dependencies_from_parse_tree(parse_tree):
                         value = child_node.value
                         value = remove_quotes(value)
 
-                        # We are assuming `value` is in the form of "namespace:name:version"
-                        split_dependency_string = value.split(':')
+                        if value.startswith(':') and value.count(':') > 2:
+                            # A nested project path such as project(":feature:home:ui")
+                            # is not a group:name:version:classifier notation
+                            namespace = name = version = ''
+                        else:
+                            namespace, name, version = parse_dependency_notation(value)
                         if TRACE:
-                            logger_debug('DEPENDENCY-3: is_literal_string: value', value, 'split_dependency_string:', split_dependency_string)
-                        length = len(split_dependency_string)
-                        if length == 3:
-                            namespace, name, version = split_dependency_string
+                            logger_debug('DEPENDENCY-3: is_literal_string: value', value, 'parsed:', (namespace, name, version))
+                        if name:
                             dependency['namespace'] = namespace
                             dependency['name'] = name
+                        if version:
                             dependency['version'] = version
-                        elif length == 2:
-                            namespace, name = split_dependency_string
-                            dependency['namespace'] = namespace
-                            dependency['name'] = name
 
                 yield dependency
 

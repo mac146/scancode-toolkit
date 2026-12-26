@@ -38,8 +38,8 @@
     "extra_data": {},
     "dependencies": [
       {
-        "purl": "pkg:maven/jquery/jquery@3.2.1%40js",
-        "extracted_requirement": "3.2.1@js",
+        "purl": "pkg:maven/jquery/jquery@3.2.1",
+        "extracted_requirement": "3.2.1",
         "scope": "js",
         "is_runtime": true,
         "is_optional": false,
