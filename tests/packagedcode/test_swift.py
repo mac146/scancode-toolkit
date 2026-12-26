@@ -63,6 +63,31 @@ class TestSwiftHandler(PackageTester):
         packages = swift.SwiftShowDependenciesDepLockHandler.parse(test_file)
         self.check_packages_data(packages, expected_loc, regen=REGEN_TEST_FIXTURES)
 
+    def test_parse_for_resolved_with_ssh_url(self):
+        test_file = self.get_test_loc("packages/ssh_url_resolved/Package.resolved")
+        expected_loc = self.get_test_loc("swift-ssh-url-resolved-parse-expected.json")
+        packages = swift.SwiftPackageResolvedHandler.parse(test_file)
+        self.check_packages_data(packages, expected_loc, regen=REGEN_TEST_FIXTURES)
+
+    def test_get_namespace_and_name_with_scp_like_urls(self):
+        urls = [
+            "https://github.com/apple/swift-nio.git",
+            "git@github.com:apple/swift-nio.git",
+            "git@github.com:apple/swift-nio",
+            "github.com:apple/swift-nio.git",
+            "ssh://git@github.com/apple/swift-nio.git",
+        ]
+        for url in urls:
+            assert swift.get_namespace_and_name(url) == ["github.com/apple", "swift-nio"], url
+
+    def test_get_namespace_and_name_with_scp_like_url_and_subgroups(self):
+        url = "git@gitlab.com:group/subgroup/repo.git"
+        assert swift.get_namespace_and_name(url) == ["gitlab.com/group/subgroup", "repo"]
+
+    def test_scp_like_git_url_does_not_match_drive_letters_or_urls(self):
+        for url in ["C:/src/repo", "c:\\src\\repo", "https://github.com/a/b", "file:///a/b"]:
+            assert not swift.SCP_LIKE_GIT_URL.match(url), url
+
 
 class TestSwiftEndtoEnd(PackageTester):
     test_data_dir = os.path.join(os.path.dirname(__file__), "data/swift")

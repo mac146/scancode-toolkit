@@ -10,6 +10,7 @@ import io
 import json
 import logging
 import os
+import re
 from urllib import parse
 
 from packagedcode import models
@@ -381,7 +382,28 @@ def get_dependencies(dependencies):
     return dependent_packages
 
 
+# An scp-like git URL such as "git@github.com:apple/swift-nio.git": git treats a
+# URL as scp-like when it has no scheme and no slash before the first colon, and
+# the part before the colon is not a single DOS drive letter such as "C:".
+SCP_LIKE_GIT_URL = re.compile(
+    r"^(?![A-Za-z]:)(?:[^@/:\\]+@)?(?P<host>[^@/:\\]+):(?!//)(?P<path>.+)$"
+)
+
+
 def get_namespace_and_name(url):
+    """
+    Return a (namespace, name) tuple from a git repository ``url``.
+
+    For example:
+    >>> get_namespace_and_name("https://github.com/apple/swift-nio.git")
+    ['github.com/apple', 'swift-nio']
+    >>> get_namespace_and_name("git@github.com:apple/swift-nio.git")
+    ['github.com/apple', 'swift-nio']
+    """
+    scp_like = SCP_LIKE_GIT_URL.match(url)
+    if scp_like:
+        url = f"ssh://{scp_like.group('host')}/{scp_like.group('path').lstrip('/')}"
+
     parsed_url = parse.urlparse(url)
     hostname = parsed_url.hostname
     path = parsed_url.path.replace(".git", "")
